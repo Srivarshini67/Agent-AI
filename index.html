@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinOps AI Agent — Live Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #080c14;
+      --bg2: #0e1525;
+      --card: #111b2e;
+      --card-border: rgba(99,179,237,0.12);
+      --accent: #63b3ed;
+      --accent2: #9f7aea;
+      --green: #68d391;
+      --red: #fc8181;
+      --yellow: #f6e05e;
+      --orange: #f6ad55;
+      --text: #e2e8f0;
+      --muted: #718096;
+      --glow: 0 0 30px rgba(99,179,237,0.15);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated starfield */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at 20% 20%, rgba(99,179,237,0.04) 0%, transparent 60%),
+                  radial-gradient(ellipse at 80% 80%, rgba(159,122,234,0.04) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(8,12,20,0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--card-border);
+      padding: 0 2rem;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg,#63b3ed,#9f7aea);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .logo h1 { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+    .logo span { color: var(--accent); }
+
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    .status-badge {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(104,211,145,0.1);
+      border: 1px solid rgba(104,211,145,0.3);
+      padding: 6px 14px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600; color: var(--green);
+      letter-spacing: 0.05em;
+    }
+    .status-dot {
+      width: 7px; height: 7px;
+      background: var(--green);
+      border-radius: 50%;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(104,211,145,0.5); }
+      50% { opacity: 0.8; transform: scale(1.2); box-shadow: 0 0 0 5px rgba(104,211,145,0); }
+    }
+    .cycle-badge {
+      background: rgba(99,179,237,0.1);
+      border: 1px solid var(--card-border);
+      padding: 6px 14px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600; color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Layout */
+    main { position: relative; z-index: 1; padding: 2rem; max-width: 1400px; margin: 0 auto; }
+
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 1.25rem 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: var(--glow); }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--card-color, linear-gradient(90deg, #63b3ed, #9f7aea));
+    }
+    .stat-label {
+      font-size: 0.72rem; font-weight: 600;
+      color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase;
+      margin-bottom: 0.6rem;
+    }
+    .stat-value {
+      font-size: 2rem; font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .stat-sub {
+      font-size: 0.72rem; color: var(--muted); margin-top: 0.4rem;
+    }
+    .stat-icon {
+      position: absolute; top: 1rem; right: 1.25rem;
+      font-size: 1.6rem; opacity: 0.12;
+    }
+
+    /* Charts grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+    .card-title {
+      font-size: 0.85rem; font-weight: 600;
+      margin-bottom: 1rem; display: flex; align-items: center; gap: 8px;
+    }
+    .card-title .dot { width: 8px; height: 8px; border-radius: 50%; }
+    canvas { width: 100% !important; }
+
+    /* Bottom grid */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    /* Action log */
+    .log-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+    .log-stream {
+      height: 280px;
+      overflow-y: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.9;
+    }
+    .log-stream::-webkit-scrollbar { width: 4px; }
+    .log-stream::-webkit-scrollbar-track { background: transparent; }
+    .log-stream::-webkit-scrollbar-thumb { background: rgba(99,179,237,0.3); border-radius: 999px; }
+    .log-entry {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+    .log-time { color: var(--muted); white-space: nowrap; min-width: 70px; }
+    .log-msg { color: var(--text); }
+    .log-msg.scale-up { color: var(--green); }
+    .log-msg.scale-down { color: var(--orange); }
+    .log-msg.buy { color: var(--accent); }
+    .log-msg.sell { color: var(--yellow); }
+    .log-msg.clean { color: var(--red); }
+    .log-msg.info { color: var(--muted); }
+
+    /* RI panel */
+    .ri-panel .ri-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .ri-label { font-size: 0.8rem; color: var(--muted); }
+    .ri-val { font-size: 1rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+    .chip {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 600;
+    }
+    .chip-green { background: rgba(104,211,145,0.12); color: var(--green); border: 1px solid rgba(104,211,145,0.25); }
+    .chip-blue  { background: rgba(99,179,237,0.12);  color: var(--accent); border: 1px solid rgba(99,179,237,0.25); }
+    .chip-red   { background: rgba(252,129,129,0.12); color: var(--red);    border: 1px solid rgba(252,129,129,0.25); }
+    .chip-yellow{ background: rgba(246,224,94,0.12);  color: var(--yellow); border: 1px solid rgba(246,224,94,0.25); }
+
+    /* Gauge bar */
+    .gauge-wrap { margin: 1rem 0; }
+    .gauge-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 6px; display:flex; justify-content:space-between; }
+    .gauge-bar { height: 8px; background: rgba(255,255,255,0.06); border-radius: 999px; overflow:hidden; }
+    .gauge-fill { height: 100%; border-radius: 999px; transition: width 1s ease; }
+
+    @media(max-width:1024px) {
+      .stats-grid { grid-template-columns: repeat(2,1fr); }
+      .charts-grid { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <h1>FinOps <span>AI Agent</span></h1>
+  </div>
+  <div class="header-right">
+    <span class="cycle-badge" id="cycle-badge">Cycle #—</span>
+    <div class="status-badge"><div class="status-dot"></div>AGENT RUNNING</div>
+  </div>
+</header>
+
+<main>
+  <!-- KPI Cards -->
+  <div class="stats-grid">
+    <div class="stat-card" style="--card-color: linear-gradient(90deg,#63b3ed,#4299e1)">
+      <div class="stat-icon">📈</div>
+      <div class="stat-label">Current CPU Load</div>
+      <div class="stat-value" id="cpu-val" style="color:#63b3ed">—%</div>
+      <div class="stat-sub">Observed this cycle</div>
+    </div>
+    <div class="stat-card" style="--card-color: linear-gradient(90deg,#9f7aea,#805ad5)">
+      <div class="stat-icon">🔮</div>
+      <div class="stat-label">Forecasted Load</div>
+      <div class="stat-value" id="pred-val" style="color:#9f7aea">—%</div>
+      <div class="stat-sub">ML prediction</div>
+    </div>
+    <div class="stat-card" style="--card-color: linear-gradient(90deg,#68d391,#48bb78)">
+      <div class="stat-icon">🖥️</div>
+      <div class="stat-label">Active Instances</div>
+      <div class="stat-value" id="inst-val" style="color:#68d391">—</div>
+      <div class="stat-sub">Auto-scaled fleet</div>
+    </div>
+    <div class="stat-card" style="--card-color: linear-gradient(90deg,#f6ad55,#ed8936)">
+      <div class="stat-icon">🗑️</div>
+      <div class="stat-label">Resources Cleaned</div>
+      <div class="stat-value" id="clean-val" style="color:#f6ad55">—</div>
+      <div class="stat-sub">Orphans removed</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="card-title">
+        <div class="dot" style="background:#63b3ed"></div> CPU Utilization & Forecast (Live)
+      </div>
+      <canvas id="cpuChart" height="120"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="card-title">
+        <div class="dot" style="background:#68d391"></div> Instance Scaling
+      </div>
+      <canvas id="instChart" height="120"></canvas>
+    </div>
+  </div>
+
+  <!-- Bottom -->
+  <div class="bottom-grid">
+    <!-- Log stream -->
+    <div class="log-card">
+      <div class="card-title">
+        <div class="dot" style="background:#f6ad55"></div> Live Agent Log
+      </div>
+      <div class="log-stream" id="log-stream">
+        <div class="log-entry"><span class="log-time">--:--:--</span><span class="log-msg info">Waiting for agent data…</span></div>
+      </div>
+    </div>
+
+    <!-- RI Panel -->
+    <div class="log-card ri-panel">
+      <div class="card-title">
+        <div class="dot" style="background:#9f7aea"></div> Reserved Instance Tracker
+      </div>
+
+      <div class="ri-row">
+        <span class="ri-label">Reserved Instances Held</span>
+        <span class="ri-val" id="ri-held" style="color:#9f7aea">—</span>
+      </div>
+      <div class="ri-row">
+        <span class="ri-label">Total RI Purchases</span>
+        <span class="ri-val" id="ri-buy" style="color:#63b3ed">—</span>
+      </div>
+      <div class="ri-row">
+        <span class="ri-label">Total RI Releases</span>
+        <span class="ri-val" id="ri-sell" style="color:#f6e05e">—</span>
+      </div>
+      <div class="ri-row">
+        <span class="ri-label">Last RI Action</span>
+        <span id="ri-action-chip" class="chip chip-blue">—</span>
+      </div>
+      <div class="ri-row">
+        <span class="ri-label">Orphan Resources Live</span>
+        <span class="ri-val" id="orphan-live" style="color:#fc8181">—</span>
+      </div>
+      <div class="ri-row">
+        <span class="ri-label">Total Actions in Memory</span>
+        <span class="ri-val" id="total-actions" style="color:#68d391">—</span>
+      </div>
+
+      <div class="gauge-wrap" style="margin-top:1.2rem">
+        <div class="gauge-label"><span>CPU Utilization</span><span id="g-cpu">0%</span></div>
+        <div class="gauge-bar"><div class="gauge-fill" id="gf-cpu" style="background:linear-gradient(90deg,#63b3ed,#9f7aea);width:0%"></div></div>
+      </div>
+      <div class="gauge-wrap">
+        <div class="gauge-label"><span>Instance Capacity</span><span id="g-inst">0%</span></div>
+        <div class="gauge-bar"><div class="gauge-fill" id="gf-inst" style="background:linear-gradient(90deg,#68d391,#48bb78);width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const MAX_POINTS = 30;
+const cpuLabels = [], cpuData = [], predData = [], instData = [];
+let totalCleaned = 0;
+let riBought = 0, riSold = 0;
+
+function mkChart(id, datasets, yLabel) {
+  return new Chart(document.getElementById(id).getContext('2d'), {
+    type: 'line',
+    data: { labels: cpuLabels, datasets },
+    options: {
+      responsive: true,
+      animation: { duration: 600 },
+      plugins: { legend: { labels: { color: '#718096', font: { size: 11 } } } },
+      scales: {
+        x: { display: false },
+        y: { min: 0, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#718096', font: { size: 11 } }, title: { display: true, text: yLabel, color: '#718096', font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+const cpuChart = mkChart('cpuChart', [
+  { label: 'CPU %', data: cpuData, borderColor: '#63b3ed', backgroundColor: 'rgba(99,179,237,0.08)', tension: 0.4, fill: true, pointRadius: 0 },
+  { label: 'Forecast %', data: predData, borderColor: '#9f7aea', backgroundColor: 'transparent', tension: 0.4, borderDash: [5,3], pointRadius: 0 }
+], 'CPU %');
+
+const instChart = mkChart('instChart', [
+  { label: 'Instances', data: instData, borderColor: '#68d391', backgroundColor: 'rgba(104,211,145,0.08)', tension: 0.3, fill: true, stepped: 'before', pointRadius: 0 }
+], 'Count');
+
+function pushAndTrim(arr, val) {
+  arr.push(val);
+  if (arr.length > MAX_POINTS) arr.shift();
+}
+
+function now() {
+  return new Date().toTimeString().slice(0,8);
+}
+
+function colourLog(msg) {
+  const m = msg.toLowerCase();
+  if (m.includes('scale up')) return 'scale-up';
+  if (m.includes('scale down')) return 'scale-down';
+  if (m.includes('purchased') || m.includes('buy') || m.includes('reserved')) return 'buy';
+  if (m.includes('sold') || m.includes('released')) return 'sell';
+  if (m.includes('clean') || m.includes('orphan')) return 'clean';
+  return 'info';
+}
+
+function addLog(msg) {
+  const el = document.getElementById('log-stream');
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  div.innerHTML = `<span class="log-time">${now()}</span><span class="log-msg ${colourLog(msg)}">${msg}</span>`;
+  el.prepend(div);
+  while (el.children.length > 60) el.removeChild(el.lastChild);
+}
+
+function poll() {
+  fetch('/api/state')
+    .then(r => r.json())
+    .then(d => {
+      const t = now();
+      pushAndTrim(cpuLabels, t);
+      pushAndTrim(cpuData, d.cpu.toFixed(1));
+      pushAndTrim(predData, d.predicted.toFixed(1));
+      pushAndTrim(instData, d.instances);
+      cpuChart.update();
+      instChart.update();
+
+      document.getElementById('cycle-badge').textContent = `Cycle #${d.cycle}`;
+      document.getElementById('cpu-val').textContent     = d.cpu.toFixed(1) + '%';
+      document.getElementById('pred-val').textContent    = d.predicted.toFixed(1) + '%';
+      document.getElementById('inst-val').textContent    = d.instances;
+      document.getElementById('clean-val').textContent   = d.total_cleaned;
+      document.getElementById('ri-held').textContent     = d.ri_held;
+      document.getElementById('ri-buy').textContent      = d.ri_bought;
+      document.getElementById('ri-sell').textContent     = d.ri_sold;
+      document.getElementById('orphan-live').textContent = d.orphan_live;
+      document.getElementById('total-actions').textContent = d.total_actions;
+
+      const chip = document.getElementById('ri-action-chip');
+      chip.textContent = d.last_ri_action || 'NONE';
+      chip.className   = 'chip ' + (d.last_ri_action === 'BUY' ? 'chip-blue' : d.last_ri_action === 'SELL' ? 'chip-yellow' : 'chip-green');
+
+      const cpuPct = Math.min(100, d.cpu);
+      const instPct = Math.min(100, (d.instances / 50) * 100);
+      document.getElementById('gf-cpu').style.width  = cpuPct + '%';
+      document.getElementById('gf-inst').style.width = instPct + '%';
+      document.getElementById('g-cpu').textContent   = cpuPct.toFixed(0) + '%';
+      document.getElementById('g-inst').textContent  = instPct.toFixed(0) + '%';
+
+      (d.new_logs || []).forEach(addLog);
+    })
+    .catch(() => {});
+}
+
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

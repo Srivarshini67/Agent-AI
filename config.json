@@ -1,0 +1,19 @@
+{
+  "agent": {
+    "sleep_interval_seconds": 3,
+    "log_file": "finops_agent.log"
+  },
+  "scaling": {
+    "scale_up_threshold_cpu": 70.0,
+    "scale_down_threshold_cpu": 30.0,
+    "min_instances": 2,
+    "max_instances": 50
+  },
+  "optimizer": {
+    "ri_buy_threshold_utilization": 80.0,
+    "sp_sell_threshold_utilization": 40.0
+  },
+  "orphan_cleaner": {
+    "unused_days_threshold": 5
+  }
+}
